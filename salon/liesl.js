@@ -3,14 +3,14 @@
    Long-haired cream and apricot, pure white ruff, bib and paws,
    an apricot mask and forehead stripes, green-gold eyes, tufted
    ears and a plumed tail. Built from soft ellipsoids with a few
-   shells of fur, so it stays light enough for a phone.
+   tufted silhouettes, so it stays light enough for a phone.
    Units are metres. She faces +z in her own space.
    ============================================================ */
 
 export function createLiesl(THREE, opts = {}){
   const S = 1.18;                                   // a touch larger than life, as befits the court
   const coarse = !!opts.coarse;
-  const SHELLS = coarse ? 2 : 3;
+  const SHELLS = opts.shells ?? 0;                   // fur shells are off in the cel-shaded salon; the ink gives the tufts
 
   /* ── palette (sRGB, converted to linear for vertex colours) ── */
   const C = hex => new THREE.Color(hex);
@@ -33,11 +33,12 @@ export function createLiesl(THREE, opts = {}){
   /* ── an ellipsoid baked into her space, with fluff and colour ── */
   function ell(rx, ry, rz, cx, cy, cz, { fluff = 0, freq = 34, colour, seg = 26, droop = 0 } = {}){
     const g = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7));
-    const p = g.attributes.position, col = new Float32Array(p.count * 3);
+    const p = g.attributes.position, col = new Float32Array(p.count * 3), nor = new Float32Array(p.count * 3);
     const n = new THREE.Vector3(), v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       v.set(p.getX(i) * rx, p.getY(i) * ry, p.getZ(i) * rz);
       n.set(v.x / (rx * rx), v.y / (ry * ry), v.z / (rz * rz)).normalize();
+      nor[i * 3] = n.x; nor[i * 3 + 1] = n.y; nor[i * 3 + 2] = n.z;
       if (fluff) {
         const wx = v.x + cx, wy = v.y + cy, wz = v.z + cz;
         const k = 0.55 * vnoise(wx * freq, wy * freq, wz * freq) + 0.45 * vnoise(wx * freq * 2.3 + 7, wy * freq * 2.3, wz * freq * 2.3);
@@ -50,7 +51,7 @@ export function createLiesl(THREE, opts = {}){
       col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    g.computeVertexNormals();
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));   // the smooth form's normals: clean tonal bands over tufted fur
     return g;
   }
   function merge(list){
@@ -95,6 +96,8 @@ export function createLiesl(THREE, opts = {}){
     return t;
   })();
   const coat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.92, metalness:0, color:0xe8e2da });
+  const SOFT = { selfLit:0.24, ramp:[128, 255] };     // in the cel-shaded salon: two gentle bands, and a little light of her own
+  coat.userData = { ...SOFT };
   const shellMats = Array.from({ length: SHELLS }, (_, i) => new THREE.MeshStandardMaterial({
     vertexColors:true, roughness:0.95, metalness:0, alphaMap:strands, alphaTest:0.42 + i * (0.42 / SHELLS),
     color: new THREE.Color(1, 1, 1).multiplyScalar(0.98 + i * 0.05)
@@ -201,6 +204,7 @@ export function createLiesl(THREE, opts = {}){
   const ears = [];
   const pinkMat = new THREE.MeshStandardMaterial({ color:0xeba7a4, roughness:0.6, side:THREE.DoubleSide });
   const tuftMat = new THREE.MeshStandardMaterial({ color:0xf6e6d2, roughness:0.9 });
+  pinkMat.userData = { ...SOFT }; tuftMat.userData = { ...SOFT, noInk:true };
   for (const s of [1, -1]) {
     const e = new THREE.Group(); e.position.set(s * 0.056, 0.41, 0.272).sub(NECK); e.rotation.set(-0.12, s * 0.3, -s * 0.36); head.add(e);
     const outer = new THREE.ConeGeometry(0.044, 0.07, 14, 3, true); outer.scale(1, 1, 0.42); outer.translate(0, 0.031, -0.004);
@@ -208,6 +212,7 @@ export function createLiesl(THREE, opts = {}){
     { const p = outer.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const c = earCol(0, 0.41 + p.getY(i), 0); col.set([c.r, c.g, c.b], i * 3); } outer.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
     outer.computeVertexNormals();
     const om = new THREE.Mesh(outer, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.9, side:THREE.DoubleSide })); e.add(om);
+    om.material.userData = { ...SOFT };
     const inner = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.058, 12, 1, true, -Math.PI * 0.45, Math.PI * 0.9), pinkMat);
     inner.position.set(0, 0.027, 0.006); inner.scale.set(1, 1, 0.3); e.add(inner);
     for (let k = 0; k < 4; k++) {                                       // the tufts (furnishings) inside the ear
@@ -232,6 +237,7 @@ export function createLiesl(THREE, opts = {}){
 
   /* legs: soft columns ending in white mittens with pink pads */
   const padMat = new THREE.MeshStandardMaterial({ color:0xe99a98, roughness:0.5 });
+  padMat.userData = { ...SOFT };
   function makeLeg(top, parent, back){
     const pivot = new THREE.Group(); pivot.position.copy(top).sub(HIP); parent.add(pivot);
     const r = back ? 0.036 : 0.032;
@@ -247,21 +253,84 @@ export function createLiesl(THREE, opts = {}){
   const front = shoulders.map(p => makeLeg(p, body, false));
   const back = hips.map(p => makeLeg(p, body, true));
 
-  /* the plume */
+  /* the plume: one continuous mesh, bent along a chain of nine joints each frame */
   const tailRoot = new THREE.Group(); tailRoot.position.copy(TAIL).sub(HIP); body.add(tailRoot);
   const tail = [];
-  const NT = 9, SEG = 0.046;
+  const NT = 9, SEG = 0.046, TLEN = NT * SEG;
   { let parent = tailRoot;
     for (let i = 0; i < NT; i++) {
       const seg = new THREE.Group(); seg.position.z = i ? -SEG : 0; parent.add(seg);
-      const f = i / (NT - 1), r = 0.027 + Math.sin(Math.min(1, f * 1.2) * Math.PI) * 0.024;
-      const ring = i % 2 ? 0.1 : 0;
-      const col = () => mix(mix(CREAM2, APRICOT, 0.3 + f * 0.6), DEEP, ring);
-      const g = ell(r * 0.95, r, SEG * 0.85, 0, 0, -SEG * 0.5, { fluff:0.026 + f * 0.016, freq:26, colour:col, seg:18 });
-      furred(g, new THREE.Vector3(), seg);
       tail.push(seg); parent = seg;
     }
   }
+  const plume = (() => {
+    const TR = 22, TL = 76, BASE = 0.03;                 // radial and lengthwise divisions; the root starts inside the croup
+    const nv = (TL + 1) * (TR + 1);
+    const rest = new Float32Array(nv * 3), restN = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+    const seg = new Uint8Array(nv), wt = new Float32Array(nv);
+    for (let j = 0; j <= TL; j++) {
+      const f = j / TL, d = -BASE + f * (TLEN + BASE + 0.02);         // distance along the chain
+      const g = Math.max(0, d) / TLEN;
+      let r = 0.026 + 0.032 * Math.sin(Math.min(1, g * 1.1) * Math.PI * 0.92);
+      if (g > 0.84) r *= Math.sqrt(Math.max(0, 1 - Math.pow((g - 0.84) / 0.2, 2)));   // a rounded tip
+      if (j === TL) r = 0;
+      const s = Math.max(0, d) / SEG, i0 = Math.min(NT - 1, Math.floor(s));
+      for (let k = 0; k <= TR; k++) {
+        const a = k / TR * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+        const tuft = Math.pow(vnoise(ca * 2.6 + 3, sa * 2.6, g * 11), 2.4);  // flame-like tufts of plume
+        const rr = r * (1 + (0.18 + 0.32 * g) * tuft);
+        const v = j * (TR + 1) + k;
+        rest.set([ca * rr, sa * rr * 0.95, -d], v * 3);
+        restN.set(j === TL ? [0, 0, -1] : [ca, sa, 0], v * 3);
+        const ring = 0.13 * (0.5 + 0.5 * Math.cos(g * NT * Math.PI));
+        const c = mix(mix(mix(CREAM2, APRICOT, 0.25 + g * 0.6), DEEP, ring), CREAM, sm(0.2, -0.9, sa) * 0.35);
+        col.set([c.r, c.g, c.b], v * 3); uv.set([k / TR, f], v * 2);
+        seg[v] = i0; wt[v] = i0 >= NT - 1 ? 0 : sm(0, 1, s - i0);
+      }
+    }
+    const idx = [];
+    for (let j = 0; j < TL; j++) for (let k = 0; k < TR; k++) {
+      const a = j * (TR + 1) + k, b = a + TR + 1;
+      idx.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(rest.slice(), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('normal', new THREE.BufferAttribute(restN.slice(), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('inkNormal', geo.attributes.normal);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(idx);
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, -TLEN / 2), TLEN);
+    const mesh = new THREE.Mesh(geo, coat); tailRoot.add(mesh); meshes.push(mesh);
+
+    const M = Array.from({ length: NT }, () => new THREE.Matrix4());
+    const e0 = new Float32Array(16 * NT);
+    function bend(){
+      for (let i = 0; i < NT; i++) { tail[i].updateMatrix(); if (i) M[i].multiplyMatrices(M[i - 1], tail[i].matrix); else M[0].copy(tail[0].matrix); e0.set(M[i].elements, i * 16); }
+      const P = geo.attributes.position.array, N = geo.attributes.normal.array;
+      for (let v = 0; v < nv; v++) {
+        const i = seg[v], w = wt[v];
+        const x = rest[v * 3], y = rest[v * 3 + 1], z0 = rest[v * 3 + 2];
+        const nx = restN[v * 3], ny = restN[v * 3 + 1], nz = restN[v * 3 + 2];
+        let px = 0, py = 0, pz = 0, qx = 0, qy = 0, qz = 0;
+        for (let h = 0; h < 2; h++) {
+          const ii = i + h, ww = h ? w : 1 - w; if (!ww) continue;
+          const e = ii * 16, z = z0 + ii * SEG;                   // in the joint's own space
+          px += ww * (e0[e] * x + e0[e + 4] * y + e0[e + 8] * z + e0[e + 12]);
+          py += ww * (e0[e + 1] * x + e0[e + 5] * y + e0[e + 9] * z + e0[e + 13]);
+          pz += ww * (e0[e + 2] * x + e0[e + 6] * y + e0[e + 10] * z + e0[e + 14]);
+          qx += ww * (e0[e] * nx + e0[e + 4] * ny + e0[e + 8] * nz);
+          qy += ww * (e0[e + 1] * nx + e0[e + 5] * ny + e0[e + 9] * nz);
+          qz += ww * (e0[e + 2] * nx + e0[e + 6] * ny + e0[e + 10] * nz);
+        }
+        const l = Math.hypot(qx, qy, qz) || 1;
+        P[v * 3] = px; P[v * 3 + 1] = py; P[v * 3 + 2] = pz;
+        N[v * 3] = qx / l; N[v * 3 + 1] = qy / l; N[v * 3 + 2] = qz / l;
+      }
+      geo.attributes.position.needsUpdate = true; geo.attributes.normal.needsUpdate = true;
+    }
+    return { mesh, bend };
+  })();
 
   /* soft shadow */
   if (opts.shadowMap) {
@@ -272,6 +341,7 @@ export function createLiesl(THREE, opts = {}){
   /* ── behaviour ── */
   const bounds = opts.bounds || { x:6, zMin:-3.6, zMax:4.1 };
   const table = opts.table || { x:0, z:0, r:1 };
+  const furniture = opts.obstacles || [];          // chairs and stands she strolls round, never through
   const rand = (a, b) => a + Math.random() * (b - a);
   const st = {
     x:1.2, z:-1.2, heading:-0.24,                   // she receives the guest on the rug
@@ -285,6 +355,13 @@ export function createLiesl(THREE, opts = {}){
     const t = Math.max(0, Math.min(1, ((table.x - ax) * dx + (table.z - az) * dz) / L));
     return Math.hypot(ax + dx * t - table.x, az + dz * t - table.z) < table.r + 0.25;
   };
+  const segHits = (ax, az, bx, bz, o, pad) => {
+    const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.z - az) * dz) / L));
+    return Math.hypot(ax + dx * t - o.x, az + dz * t - o.z) < o.r + pad;
+  };
+  const clearOf = (ax, az, bx, bz) => furniture.every(o => !segHits(ax, az, bx, bz, o, 0.18));
+  const freeAt = (x, z) => furniture.every(o => Math.hypot(x - o.x, z - o.z) > o.r + 0.3);
   function choosePath(guest){
     for (let tries = 0; tries < 30; tries++) {
       const x = rand(-bounds.x, bounds.x), z = rand(bounds.zMin, bounds.zMax);
@@ -292,7 +369,8 @@ export function createLiesl(THREE, opts = {}){
       if (d < 1.6 || d > 6.5) continue;
       if (Math.hypot(x - table.x, z - table.z) < table.r + 0.35) continue;
       if (guest && Math.hypot(x - guest.x, z - guest.z) < 0.9) continue;
-      if (!segHitsTable(st.x, st.z, x, z)) return [{ x, z }];
+      if (!freeAt(x, z)) continue;
+      if (!segHitsTable(st.x, st.z, x, z)) { if (clearOf(st.x, st.z, x, z)) return [{ x, z }]; continue; }
       // go round the table on the nearer side
       const mx = (st.x + x) / 2, mz = (st.z + z) / 2;
       let nx = -(z - st.z), nz = x - st.x; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
@@ -300,6 +378,7 @@ export function createLiesl(THREE, opts = {}){
       const wx = table.x + nx * side * (table.r + 0.7), wz = table.z + nz * side * (table.r + 0.7);
       if (Math.abs(wx) > bounds.x || wz < bounds.zMin || wz > bounds.zMax) continue;
       if (segHitsTable(st.x, st.z, wx, wz) || segHitsTable(wx, wz, x, z)) continue;
+      if (!freeAt(wx, wz) || !clearOf(st.x, st.z, wx, wz) || !clearOf(wx, wz, x, z)) continue;
       return [{ x:wx, z:wz }, { x, z }];
     }
     return [{ x: Math.sign(st.x || 1) * -2.5, z: -2.6 }];
@@ -366,6 +445,7 @@ export function createLiesl(THREE, opts = {}){
       seg.rotation.x = walkX * (w + idle * 0.6) + sitX * s + loafX * l;
       seg.rotation.y = walkY * (w + idle) + sitY * s + loafY * l;
     });
+    plume.bend();
   }
 
   function update(dt, t, guest, still){

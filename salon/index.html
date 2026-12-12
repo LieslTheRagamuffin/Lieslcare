@@ -196,6 +196,50 @@ nav.ribbon{
 .lightbox-nav .counter{ font-style:italic; color:var(--ink-faint); font-size:.95rem; }
 .lightbox.single .lightbox-nav{ display:none; }
 
+/* ============================================================
+   AUDIENCE (ask Her Majesty about her care)
+   ============================================================ */
+#audience{
+  position:fixed; inset:0; z-index:160; display:none; align-items:flex-end; justify-content:center;
+  background:rgba(23,16,9,.55); padding:calc(var(--nav-h) + .6rem) .6rem calc(.6rem + env(safe-area-inset-bottom));
+}
+#audience.open{ display:flex; }
+.audience-panel{
+  position:relative; width:100%; max-width:560px; max-height:100%; overflow:auto;
+  background:var(--parchment); border:1px solid var(--gold); padding:1.1rem 1.1rem 1.2rem;
+  box-shadow:inset 0 0 0 3px var(--parchment), inset 0 0 0 4px var(--gold), 0 14px 34px rgba(0,0,0,.5);
+}
+@media (min-width:721px){ #audience{ align-items:center; } }
+.audience-panel .eyebrow{ font-family:'Cinzel',serif; font-size:.75rem; letter-spacing:.2em; text-transform:uppercase; color:var(--gold-text); margin:0; }
+.audience-panel h2{ font-family:'Cinzel',serif; font-weight:700; font-size:1.25rem; letter-spacing:.06em; color:var(--oxblood); margin:.15rem 2.6rem .35rem 0; }
+.audience-panel .lead{ font-style:italic; color:var(--ink-soft); margin:0 0 .8rem; font-size:1.02rem; }
+.audience-close{ position:absolute; top:.4rem; right:.4rem; width:44px; height:44px; background:none; border:0; font-size:1.5rem; color:var(--ink-soft); cursor:pointer; }
+#audience form{ display:flex; gap:.5rem; }
+#audience-q{
+  flex:1; min-width:0; font:inherit; font-size:1.05rem; color:var(--ink); background:var(--cream);
+  border:1px solid var(--gold); padding:.55rem .7rem; min-height:46px;
+}
+#audience form button, .audience-actions button{
+  font-family:'Cinzel',serif; font-size:.75rem; letter-spacing:.14em; text-transform:uppercase; font-weight:700;
+  border:1px solid var(--gold); background:none; color:var(--gold-text); padding:.55rem .8rem; min-height:44px; cursor:pointer; white-space:nowrap;
+}
+#audience form button, .audience-actions button.primary{ background:var(--oxblood); border-color:var(--oxblood); color:var(--cream); }
+.audience-chips{ display:flex; flex-wrap:wrap; gap:.35rem; margin:.7rem 0 0; }
+.audience-chips button{
+  font:inherit; font-size:.92rem; font-style:italic; color:var(--ink-soft); background:var(--parchment-deep);
+  border:1px solid var(--gold-pale); border-radius:999px; padding:.3rem .8rem; min-height:36px; cursor:pointer;
+}
+.audience-results:empty{ display:none; }
+.audience-results{ margin-top:.9rem; display:flex; flex-direction:column; gap:.6rem; }
+.audience-results > p{ margin:0; }
+.audience-says, .audience-silence{ font-style:italic; color:var(--ink-soft); }
+.audience-urgent{ background:var(--baedeker); color:var(--parchment); padding:.55rem .75rem; font-weight:600; }
+.audience-card{ border-top:1px solid var(--gold-pale); padding-top:.6rem; }
+.audience-card h3{ font-family:'EB Garamond',serif; font-size:1.15rem; font-weight:700; margin:0; color:var(--ink); }
+.audience-where{ font-family:'Cinzel',serif; font-size:.7rem; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-text); margin:.1rem 0 .3rem; }
+.audience-snippet{ margin:0 0 .5rem; font-size:1rem; line-height:1.45; }
+.audience-actions{ display:flex; gap:.5rem; flex-wrap:wrap; }
+
 #waltz-toggle{
   position:fixed; bottom:calc(1rem + env(safe-area-inset-bottom)); right:1rem; z-index:120;
   width:46px; height:46px; border-radius:50%;
@@ -220,7 +264,7 @@ nav.ribbon{
     <h1 id="ante-title" lang="de">Salon der Kaiserin</h1>
     <p class="sub">A candlelit drawing room, hung with every chapter of the Baedeker</p>
     <button id="enter" disabled>Gilding the frames…</button>
-    <p class="how">Drag to look about. Tap the parquet to stroll there. Tap a painting to read its chapter.</p>
+    <p class="how">Drag to look about. Tap the parquet to stroll there. Tap a painting to read its chapter. Tap Her Majesty to ask about her care.</p>
     <p id="ante-error" role="alert">This browser cannot draw the salon. The Baedeker itself awaits you below.</p>
     <a class="back smallcaps" href="../">Return to the Baedeker</a>
     <p class="colophon smallcaps">Leipzig: Karl Baedeker · Third Edition</p>
@@ -243,6 +287,29 @@ nav.ribbon{
 <div id="reader" role="dialog" aria-modal="true" aria-label="Chapter">
   <div id="reader-host">
     <button id="reader-close" aria-label="Close the chapter and return to the salon"><i class="ri-close-line" aria-hidden="true"></i></button>
+  </div>
+</div>
+
+<!-- ═══════════ AUDIENCE ═══════════ -->
+<div id="audience" role="dialog" aria-modal="true" aria-labelledby="audience-title">
+  <div class="audience-panel">
+    <button class="audience-close" type="button" aria-label="End the audience"><i class="ri-close-line" aria-hidden="true"></i></button>
+    <p class="eyebrow" lang="de">Audienz bei der Kaiserin</p>
+    <h2 id="audience-title">An Audience with Her Majesty</h2>
+    <p class="lead">What would you know of her care?</p>
+    <form role="search">
+      <label class="visually-hidden" for="audience-q">Your question for Her Majesty</label>
+      <input id="audience-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="How much lysine goes in her supper?">
+      <button type="submit">Ask</button>
+    </form>
+    <div class="audience-chips" aria-label="Questions others have asked">
+      <button type="button">Her evening supper</button>
+      <button type="button">Refilling her fountain</button>
+      <button type="button">The blue light on the litter robot</button>
+      <button type="button">Brushing her coat</button>
+      <button type="button" data-q="She seems unwell, who do I call?">She seems unwell</button>
+    </div>
+    <div class="audience-results" aria-live="polite"></div>
   </div>
 </div>
 

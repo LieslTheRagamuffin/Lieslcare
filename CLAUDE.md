@@ -17,6 +17,9 @@ Standing orders for every session in this repository. Read this file in full bef
 | `CLAUDE.md` | This file. |
 | `LieslWaltz.mp3` | Background waltz: 13 MB, 8 min 59 s, loops; loaded only when it starts playing. Johann Strauss II, *An der schönen blauen Donau*, Op. 314, performed by the United States Marine Band, according to the file's original name (added in `fd8e1dd`, renamed in `ed442d7`). A US-government recording is public domain in the US. The ID3 comment lists YouTube URLs, so confirm the source before relying on this. |
 | `salon/index.html`, `salon/salon.js`, `salon/liesl.js` | The Salon: a walkable 3D drawing room built with three.js. `salon.js` fetches `../index.html` at run time and reads the chapters, epigraphs, ribbon, precedent, `coverSlides` and `precepts` from it, so the Baedeker stays the only source of text. `liesl.js` models the strolling figure of Liesl. |
+| `salon/okami.js` | The cel shading: swaps every standard material for a three-band toon material, bakes static meshes into one mesh per material and adds brushed ink outlines as inverted hulls. A material can opt out with `userData.noInk`, glow softly with `userData.selfLit`, or take its own ramp with `userData.ramp`. |
+| `salon/furniture.js` | The rococo and Art Nouveau seats, guéridons, tea table, Kachelofen and harp. It returns the floor circles that the guest and Liesl walk round. |
+| `salon/audience.js` | The audience with Liesl: a question box that matches keywords and patterns, then word overlap, against the `article.rubric` passages of `index.html`, and offers to walk to the painting or open the chapter at that passage. The Royal Decree's numbers are never repeated in an answer. |
 | `salon/vendor/` | three.js r187 (`three.module.min.js`, `three.core.min.js`, MIT licence in `LICENSE-three.txt`), minified once with esbuild and committed. Nothing is built at serve time. About 200 KB gzipped. |
 | `salon/img/` | Resized, metadata-stripped copies of the portraits used as textures in the Salon: 1024 px long edge for the four chapter paintings, 640 px for the salon hang. Make new copies with `magick IN -auto-orient -strip -resize 640x640 -quality 78 OUT` and confirm that `identify -verbose OUT \| grep -i gps` prints nothing. |
 | `IMG_*.jpeg`, `Liesl_Profile.png`, `Liesl_Profile2.jpg` | iPhone photographs, 960×1280 or 1280×960 (the profiles are 860×852). See the image register. |
@@ -345,7 +348,7 @@ Health content is anything about eating, drinking, elimination, weight, coat, ey
 - The only external dependencies allowed are the existing ones: Google Fonts (the three families above), Remix Icon 3.5.0 from jsDelivr (pinned), and the YouTube iframe. Add no others.
 - CSS and JS stay inline in `index.html`. If a second page is ever added and needs to share them, plain `styles.css` and `script.js` files are acceptable.
 - **Salon exception (owner's request, 2026-12):** the owner asked for a 3D drawing room, so `salon/` uses three.js. It is vendored under `salon/vendor/` and loaded through an importmap, so the site still needs no package manager or build step. Keep three.js confined to `salon/`. Upgrade it only on purpose, by replacing both files in `salon/vendor/` together.
-- The Salon reads its text from `index.html`. If a section's structure changes (`section.page`, `.eyebrow`, `h2`, `.subtitle`, `blockquote.epigraph`, `figure img`, the ribbon links, or the `coverSlides` and `precepts` arrays), open `salon/?enter` afterwards and check that every painting and plaque still appears.
+- The Salon reads its text from `index.html`. If a section's structure changes (`section.page`, `.eyebrow`, `h2`, `.subtitle`, `blockquote.epigraph`, `figure img`, `article.rubric h3`, the ribbon links, or the `coverSlides` and `precepts` arrays), open `salon/?enter` afterwards and check that every painting and plaque still appears.
 
 ### Reduced motion
 
@@ -409,7 +412,7 @@ Every portrait of Liesl is framed with her face centred left to right and her ey
 - `grep -nE '<h[1-6][^>]*>(\s|<i[^>]*></i>)*The\b' index.html` must print nothing.
 - `grep -oE '\{\{[A-Z_]+\}\}' index.html | sort -u` must match the PLACEHOLDERS register.
 - `grep -c '<img' index.html` must equal `grep -c '<img[^>]* alt="[^"]' index.html`.
-- After changing the Salon, open `salon/?enter` at 390×844 and at desktop size: walk to each painting, open each reader and lightbox, and check that Liesl strolls and rests. With reduced motion she rests in one place.
+- After changing the Salon, open `salon/?enter` at 390×844 and at desktop size: walk to each painting, open each reader and lightbox, and check that Liesl strolls and rests without passing through the furniture. Tap her, ask a care question and follow both answer buttons. If a rubric heading in `index.html` is renamed, update its entry in the `REGISTER` of `salon/audience.js`. With reduced motion she rests in one place.
 
 ### Git
 
