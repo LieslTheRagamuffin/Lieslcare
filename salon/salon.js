@@ -97,10 +97,12 @@ waltzToggle.addEventListener('click', () => {
 waltz.addEventListener('play', syncWaltz);
 waltz.addEventListener('pause', syncWaltz);
 
+/* UI TEST ONLY */
+class FakeR { constructor(){ const i = document.createElement('img'); i.src = innerWidth < 700 ? 'bg_phone.png' : 'bg_desktop.png'; i.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block'; i.draggable = false; this.domElement = i; this.capabilities = { getMaxAnisotropy: () => 8 }; this.shadowMap = {}; } setPixelRatio(){} setSize(){} compile(){} setAnimationLoop(f){ const go = () => { f(); requestAnimationFrame(go); }; requestAnimationFrame(go); } render(){} }
 /* ── Renderer ─────────────────────────────────────── */
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+  renderer = new FakeR({ antialias:true, powerPreference:'high-performance' });
 } catch (e) {
   const c = document.createElement('canvas');
   const why = c.getContext('webgl2') ? 'webgl2 ok' : c.getContext('webgl') ? 'webgl1 only' : 'no webgl';
