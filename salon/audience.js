@@ -110,14 +110,15 @@ export function createAudience({ court, root, onWalk, onRead, onOpen, onClose })
     for (const r of results) {
       const card = document.createElement('article'); card.className = 'audience-card';
       const h = document.createElement('h3'); h.textContent = r.heading; if (r.de) h.lang = 'de';
-      const where = document.createElement('p'); where.className = 'audience-where'; where.textContent = (r.eyebrow ? r.eyebrow + ' · ' : '') + r.chapter;
-      if (/[äöüß]|\b(die|der|das|eine)\b/i.test(r.chapter)) where.lang = 'de';
+      const where = document.createElement('p'); where.className = 'audience-where'; const whole = r.heading === r.chapter;
+      where.textContent = whole ? (r.eyebrow || 'The whole chapter') : (r.eyebrow ? r.eyebrow + ' · ' : '') + r.chapter;
+      if (!whole && /[äöüß]|\b(die|der|das|eine)\b/i.test(r.chapter)) where.lang = 'de';
       const s = document.createElement('p'); s.className = 'audience-snippet'; s.textContent = r.snippet;
       const row = document.createElement('div'); row.className = 'audience-actions';
       const walkB = document.createElement('button'); walkB.type = 'button'; walkB.innerHTML = '<i class="ri-footprint-fill" aria-hidden="true"></i> Walk there';
       walkB.setAttribute('aria-label', 'Walk to the painting of ' + r.chapter);
       const readB = document.createElement('button'); readB.type = 'button'; readB.className = 'primary'; readB.innerHTML = '<i class="ri-book-open-fill" aria-hidden="true"></i> Read it';
-      readB.setAttribute('aria-label', 'Read ' + r.heading + ' in ' + r.chapter);
+      readB.setAttribute('aria-label', whole ? 'Read ' + r.chapter : 'Read ' + r.heading + ' in ' + r.chapter);
       walkB.addEventListener('click', () => { close(false); onWalk(r.id); });
       readB.addEventListener('click', () => { close(false); onRead(r.id, r.heading === r.chapter ? null : r.heading); });
       row.append(walkB, readB);
