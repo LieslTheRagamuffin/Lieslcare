@@ -98,6 +98,7 @@ export function createLiesl(THREE, opts = {}){
   const coat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.92, metalness:0, color:0xe8e2da });
   const SOFT = { selfLit:0.24, ramp:[128, 255] };     // in the cel-shaded salon: two gentle bands, and a little light of her own
   coat.userData = { ...SOFT };
+  const faceCoat = coat.clone(); faceCoat.userData = { selfLit:0.26, ramp:[172, 255] };   // gentler bands on her face, so the markings read as markings
   const shellMats = Array.from({ length: SHELLS }, (_, i) => new THREE.MeshStandardMaterial({
     vertexColors:true, roughness:0.95, metalness:0, alphaMap:strands, alphaTest:0.42 + i * (0.42 / SHELLS),
     color: new THREE.Color(1, 1, 1).multiplyScalar(0.98 + i * 0.05)
@@ -114,19 +115,24 @@ export function createLiesl(THREE, opts = {}){
     return c;
   };
   const ruffCol = (x, y, z) => mix(WHITE, CREAM, Math.min(1, sm(0.045, 0.1, Math.abs(x)) * 0.75 + sm(0.31, 0.38, y) * 0.45 + sm(0.17, 0.1, z) * 0.6));
-  const headCol = (x, y, z) => {
-    let c = mix(CREAM, CREAM2, 0.6);
-    const fore = sm(0.37, 0.42, y) * sm(0.25, 0.34, z);               // forehead: soft orange tabby stripes
-    c = mix(c, APRICOT, fore * 0.75);
-    const stripe = Math.pow(Math.cos(x * Math.PI * 2 / 0.034) * 0.5 + 0.5, 3) * sm(0.05, 0.0, Math.abs(x));
-    c = mix(c, DEEP, fore * stripe * 0.75);
-    const mask = sm(0.31, 0.37, z) * sm(0.06, 0.0, Math.abs(y - 0.348)); // warm mask round nose and cheeks
-    c = mix(c, APRICOT, mask * 0.7);
-    c = mix(c, WHITE, sm(0.328, 0.305, y) * sm(0.28, 0.34, z));         // chin and lower lip
+  const blob = (x, y, z, cx, cy, cz, r) => Math.exp(-(((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (r * r)));
+  const headCol = (x, y, z) => {                                       // her mask, from the portrait: all soft edges
+    const front = sm(0.29, 0.36, z);
+    let c = mix(CREAM, CREAM2, 0.15 + 0.35 * sm(0.37, 0.44, y));
+    const crown = sm(0.37, 0.44, y) * sm(0.2, 0.33, z);
+    c = mix(c, APRICOT, crown * 0.25);                                 // a warm wash over the crown
+    const mid = Math.exp(-((x / (0.011 + 0.02 * sm(0.37, 0.44, y))) ** 2)) * sm(0.352, 0.385, y) * sm(0.27, 0.35, z);
+    c = mix(c, APRICOT, mid * 0.62);                                    // the stripe down her forehead
+    c = mix(c, DEEP, mid * 0.3 * sm(0.37, 0.41, y));
+    const faint = Math.exp(-(((Math.abs(x) - 0.024 - (y - 0.38) * 0.35) / 0.0045) ** 2)) * sm(0.375, 0.41, y) * sm(0.29, 0.34, z);
+    c = mix(c, APRICOT, faint * 0.3);                                  // faint tabby lines beside it, fading into cream
+    c = mix(c, APRICOT, Math.exp(-((x / 0.012) ** 2)) * sm(0.338, 0.35, y) * sm(0.372, 0.35, y) * front * 0.75); // the bridge of her nose
+    c = mix(c, mix(APRICOT, DEEP, 0.3), (blob(x, y, z, 0.026, 0.352, 0.37, 0.016) + blob(x, y, z, -0.026, 0.352, 0.37, 0.016)) * 0.5); // warmth below the eyes
+    c = mix(c, WHITE, sm(0.334, 0.312, y) * front * 0.9);              // white chin
     return c;
   };
-  const cheekCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.3), WHITE, sm(0.335, 0.28, y) * 0.8);
-  const muzzleCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.5), WHITE, sm(0.33, 0.312, y) * 0.8);
+  const cheekCol = (x, y, z) => mix(mix(CREAM, CREAM2, 0.35), WHITE, sm(0.34, 0.29, y) * 0.75);
+  const muzzleCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.12 + 0.25 * sm(0.33, 0.346, y)), WHITE, sm(0.334, 0.318, y) * 0.85);
   const earCol = (x, y, z) => mix(APRICOT, DEEP, sm(0.42, 0.48, y));
   const legCol = (x, y, z) => mix(CREAM, WHITE, sm(0.15, 0.1, y));
   const pawCol = () => WHITE;
@@ -140,9 +146,9 @@ export function createLiesl(THREE, opts = {}){
   const hips = [new THREE.Vector3(0.072, LEG_TOP, -0.15), new THREE.Vector3(-0.072, LEG_TOP, -0.15)];
 
   const meshes = [];
-  function furred(geo, pivot, parent, { shells = true, gap = SHELL_GAP } = {}){
+  function furred(geo, pivot, parent, { shells = true, gap = SHELL_GAP, mat = coat } = {}){
     geo.translate(-pivot.x, -pivot.y, -pivot.z);
-    const m = new THREE.Mesh(geo, coat); parent.add(m); meshes.push(m);
+    const m = new THREE.Mesh(geo, mat); parent.add(m); meshes.push(m);
     if (shells) for (let i = 0; i < SHELLS; i++) { const s = new THREE.Mesh(shellOf(geo, gap * (i + 1)), shellMats[i]); parent.add(s); meshes.push(s); }
     return m;
   }
@@ -161,50 +167,98 @@ export function createLiesl(THREE, opts = {}){
     ell(0.085, 0.08, 0.08, 0, 0.29, 0.18, { fluff:0.024, freq:24, colour:ruffCol })                         // mane under the chin
   ]), HIP, torso);
 
-  /* head */
+  /* head: a broad round face. Only her outline is inked (a smooth hidden silhouette),
+     so the markings, eyes and muzzle are drawn in colour alone, as in her portrait */
   const neck = new THREE.Group(); neck.position.copy(NECK).sub(HIP); body.add(neck);
-  const head = new THREE.Group(); neck.add(head);
-  furred(merge([
-    ell(0.095, 0.085, 0.088, 0, 0.355, 0.285, { fluff:0.005, freq:40, colour:headCol, seg:32 }),
-    ell(0.053, 0.048, 0.048, 0.06, 0.33, 0.3, { fluff:0.016, freq:32, colour:cheekCol }),
-    ell(0.053, 0.048, 0.048, -0.06, 0.33, 0.3, { fluff:0.016, freq:32, colour:cheekCol }),
-    ell(0.075, 0.062, 0.055, 0, 0.372, 0.235, { fluff:0.012, freq:30, colour:headCol })
-  ]), NECK, head, { gap:0.0035 });
-  furred(merge([
-    ell(0.025, 0.021, 0.022, 0.019, 0.331, 0.362, { colour:muzzleCol, seg:16 }),
-    ell(0.025, 0.021, 0.022, -0.019, 0.331, 0.362, { colour:muzzleCol, seg:16 }),
-    ell(0.019, 0.013, 0.016, 0, 0.313, 0.355, { colour:() => WHITE, seg:14 })
-  ]), NECK, head, { shells:false });
+  const head = new THREE.Group(); head.name = 'head'; neck.add(head);
+  const HEAD = { c:[0, 0.356, 0.285], r:[0.098, 0.086, 0.088] };
+  const PADS = [[0.015, 0.332, 0.36, 0.021, 0.016, 0.012], [-0.015, 0.332, 0.36, 0.021, 0.016, 0.012]];
+  const CHIN = [0, 0.316, 0.351, 0.017, 0.011, 0.013];
+  const frontOf = ([cx, cy, cz, rx, ry, rz], x, y) => { const q = 1 - ((x - cx) / rx) ** 2 - ((y - cy) / ry) ** 2; return q > 0 ? cz + rz * Math.sqrt(q) : -1; };
+  const faceZ = (x, y) => Math.max(frontOf([...HEAD.c, ...HEAD.r], x, y), ...PADS.map(p => frontOf(p, x, y)), frontOf(CHIN, x, y));
+  const quiet = m => { m.userData.noInk = true; return m; };       // no ink line on anything inside the face
+  quiet(furred(merge([
+    ell(...HEAD.r, ...HEAD.c, { fluff:0.004, freq:40, colour:headCol, seg:40 }),
+    ell(0.046, 0.04, 0.042, 0.055, 0.333, 0.298, { fluff:0.009, freq:30, colour:cheekCol }),
+    ell(0.046, 0.04, 0.042, -0.055, 0.333, 0.298, { fluff:0.009, freq:30, colour:cheekCol }),
+    ell(0.075, 0.062, 0.055, 0, 0.372, 0.235, { fluff:0.008, freq:30, colour:headCol })
+  ]), NECK, head, { gap:0.0035, mat:faceCoat }));
+  quiet(furred(merge([
+    ...PADS.map(([x, y, z, a, b, c]) => ell(a, b, c, x, y, z, { colour:muzzleCol, seg:20 })),
+    ell(CHIN[3], CHIN[4], CHIN[5], CHIN[0], CHIN[1], CHIN[2], { colour:() => WHITE, seg:16 })
+  ]), NECK, head, { shells:false, mat:faceCoat }));
+  { // the silhouette that carries her ink: one smooth, round, slightly smaller shape hidden inside the fur
+    const g = new THREE.SphereGeometry(1, 36, 26), p = g.attributes.position, col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const nx = p.getX(i), ny = p.getY(i), nz = p.getZ(i);
+      const widen = 1 + 0.3 * Math.pow(Math.max(0, -ny), 1.2) * Math.max(0, 0.4 + 0.6 * nz);   // the cheeks
+      const x = nx * 0.097 * widen, y = 0.354 + ny * (ny < 0 ? 0.071 : 0.082), z = 0.282 + nz * 0.084;
+      p.setXYZ(i, x, y, z);
+      const c = headCol(x, y, z); col.set([c.r, c.g, c.b], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    g.translate(-NECK.x, -NECK.y, -NECK.z);
+    head.add(new THREE.Mesh(g, faceCoat));
+  }
 
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), new THREE.MeshStandardMaterial({ color:0xe48e8b, roughness:0.35 }));
-  nose.scale.set(1.25, 0.75, 0.8); nose.position.set(0, 0.349, 0.382).sub(NECK); head.add(nose); meshes.push(nose);
+  /* a small pink nose on an apricot bridge */
+  const nose = quiet(new THREE.Mesh(new THREE.SphereGeometry(0.0098, 18, 12), new THREE.MeshStandardMaterial({ color:0xdf9a92, roughness:0.4 })));
+  nose.material.userData = { selfLit:0.18, ramp:[150, 255] };
+  { const p = nose.geometry.attributes.position;                   // softly triangular: broad on top, narrowing to the philtrum
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 + 0.28 * y / 0.0098)); }
+    nose.geometry.computeVertexNormals(); }
+  nose.scale.set(1.2, 0.72, 0.62); nose.position.set(0, 0.347, faceZ(0, 0.347) + 0.0028).sub(NECK); head.add(nose); meshes.push(nose);
 
-  /* green-gold eyes with slit pupils and a catchlight */
-  const eyeGeo = new THREE.SphereGeometry(0.0175, 20, 14);
-  { const p = eyeGeo.attributes.position, col = new Float32Array(p.count * 3), gold = C(0xd8b84c), green = C(0x8ea23c);
-    for (let i = 0; i < p.count; i++) { const c = mix(gold, green, sm(0.006, 0.016, Math.hypot(p.getX(i), p.getY(i)))); col.set([c.r, c.g, c.b], i * 3); }
+  /* a fine mouth: the philtrum, then a soft curve each way */
+  const lineMat = new THREE.MeshStandardMaterial({ color:0xbb8678, roughness:0.8 }); lineMat.userData = { selfLit:0.15, noInk:true };
+  const onFace = (x, y, lift = 0.0007) => new THREE.Vector3(x, y, faceZ(x, y) + lift).sub(NECK);
+  for (const pts of [[[0, 0.3405], [0, 0.3355], [0, 0.3318]], ...[1, -1].map(s => [[0, 0.3318], [s * 0.0055, 0.3298], [s * 0.011, 0.3304], [s * 0.0155, 0.3322]])]) {
+    const m = quiet(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => onFace(x, y))), 12, 0.0007, 5), lineMat));
+    head.add(m);
+  }
+
+  /* round green-gold eyes: pale olive with a golden ring, large soft pupils, a calm hooded lid */
+  const ER = 0.0195;
+  const eyeGeo = new THREE.SphereGeometry(ER, 40, 36); eyeGeo.rotateX(Math.PI / 2);   // the pole looks forward, so the rings are concentric
+  { const p = eyeGeo.attributes.position, col = new Float32Array(p.count * 3);
+    const PUP = C(0x161009), INNER = C(0xb8c398), MID = C(0x9cab72), GOLD = C(0xd4a454), RIM = C(0x6a5434);
+    for (let i = 0; i < p.count; i++) {
+      const th = Math.acos(Math.max(-1, Math.min(1, p.getZ(i) / ER)));   // angle from the front
+      let c = mix(INNER, MID, sm(0.55, 0.8, th));
+      c = mix(c, GOLD, sm(0.8, 0.96, th));
+      c = mix(c, RIM, sm(1.02, 1.16, th));
+      c = mix(c, PUP, sm(0.53, 0.46, th));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
     eyeGeo.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
-  const eyeMat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.08, metalness:0, emissive:0x5a5a18, emissiveIntensity:0.55 });
-  const pupilMat = new THREE.MeshStandardMaterial({ color:0x080604, roughness:0.1 });
-  const glintMat = new THREE.MeshBasicMaterial({ color:0xffffff });
+  const eyeMat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.1, metalness:0 });
+  eyeMat.userData = { selfLit:0.3, ramp:[175, 255], noInk:true };
+  const glintMat = new THREE.MeshBasicMaterial({ color:0xfffdf6 });
+  const lidCol = mix(CREAM2, APRICOT, 0.3), rimCol = C(0x9a6644);
+  const lidMat = new THREE.MeshStandardMaterial({ color:lidCol, roughness:0.9 }); lidMat.userData = { ...SOFT, noInk:true };
+  const lidRimMat = new THREE.MeshStandardMaterial({ color:rimCol, roughness:0.9 }); lidRimMat.userData = { selfLit:0.15, noInk:true };
+  const HOOD = 0.37;                                                   // her resting lid: calm, a little lowered
   const eyes = [];
   for (const s of [1, -1]) {
-    const e = new THREE.Group(); e.position.set(s * 0.037, 0.368, 0.362).sub(NECK); e.rotation.y = s * 0.3; e.scale.setScalar(1.1); head.add(e);
-    const ball = new THREE.Mesh(eyeGeo, eyeMat); ball.scale.set(1, 0.92, 0.75); e.add(ball);
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), pupilMat); pupil.scale.set(0.3, 1.05, 0.35); pupil.position.z = 0.0105; e.add(pupil);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), glintMat); glint.position.set(s * -0.004, 0.006, 0.0135); e.add(glint);
-    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.0205, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), coat);    // upper lid for slow blinks
-    lid.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(lid.geometry.attributes.position.count * 3).map((_, i) => [CREAM2.r, CREAM2.g, CREAM2.b][i % 3]), 3));
-    lid.rotation.x = -1.35; e.add(lid);
-    meshes.push(ball, pupil);
-    eyes.push({ group:e, lid, ball });
+    const e = new THREE.Group(); e.position.set(s * 0.039, 0.367, faceZ(s * 0.039, 0.367) - 0.0062).sub(NECK); e.rotation.set(-0.05, s * 0.32, 0); head.add(e);
+    const sq = new THREE.Group(); sq.scale.set(1, 1, 0.62); e.add(sq);          // a gently domed eye, set into the face
+    const ball = quiet(new THREE.Mesh(eyeGeo, eyeMat)); sq.add(ball);
+    const rim = quiet(new THREE.Mesh(new THREE.TorusGeometry(ER * 0.93, 0.0009, 5, 40), lidRimMat)); rim.position.z = ER * 0.37; sq.add(rim);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 8, 6), glintMat); glint.position.set(s * -0.0045, 0.0055, ER * 0.62); e.add(glint);
+    const glint2 = new THREE.Mesh(new THREE.SphereGeometry(0.0012, 6, 4), glintMat); glint2.position.set(s * 0.004, -0.004, ER * 0.6); e.add(glint2);
+    const lid = new THREE.Group(); lid.rotation.z = s * 0.07; sq.add(lid);    // the lid droops a touch towards the nose
+    const lidSwing = new THREE.Group(); lid.add(lidSwing);
+    const dome = quiet(new THREE.Mesh(new THREE.SphereGeometry(ER * 1.1, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), lidMat)); lidSwing.add(dome);
+    const edge = quiet(new THREE.Mesh(new THREE.TorusGeometry(ER * 1.1, 0.0011, 5, 40), lidRimMat)); edge.rotation.x = Math.PI / 2; lidSwing.add(edge);
+    meshes.push(ball);
+    eyes.push({ group:e, lid:lidSwing, ball });
   }
 
   /* tufted ears with pink insides and apricot tips */
   const ears = [];
   const pinkMat = new THREE.MeshStandardMaterial({ color:0xeba7a4, roughness:0.6, side:THREE.DoubleSide });
   const tuftMat = new THREE.MeshStandardMaterial({ color:0xf6e6d2, roughness:0.9 });
-  pinkMat.userData = { ...SOFT }; tuftMat.userData = { ...SOFT, noInk:true };
+  pinkMat.userData = { ...SOFT, noInk:true }; tuftMat.userData = { ...SOFT, noInk:true };
   for (const s of [1, -1]) {
     const e = new THREE.Group(); e.position.set(s * 0.056, 0.41, 0.272).sub(NECK); e.rotation.set(-0.12, s * 0.3, -s * 0.36); head.add(e);
     const outer = new THREE.ConeGeometry(0.044, 0.07, 14, 3, true); outer.scale(1, 1, 0.42); outer.translate(0, 0.031, -0.004);
@@ -225,16 +279,18 @@ export function createLiesl(THREE, opts = {}){
     ears.push({ group:e, base:e.rotation.clone(), side:s });
   }
 
-  /* whiskers */
+  /* long white whiskers, a few over the brows too */
   { const pts = [];
-    for (const s of [1, -1]) for (let k = 0; k < 4; k++) {
-      const a = new THREE.Vector3(s * 0.03, 0.332 - k * 0.004, 0.378).sub(NECK);
-      const b = a.clone().add(new THREE.Vector3(s * (0.1 + k * 0.006), 0.012 - k * 0.012, -0.02 + k * 0.004));
-      pts.push(a, b);
+    const strand = (a, d, n = 4) => { const c = new THREE.CatmullRomCurve3([a, a.clone().addScaledVector(d, 0.5).add(new THREE.Vector3(0, 0.004, 0)), a.clone().add(d)]); const q = c.getPoints(n); for (let i = 0; i < n; i++) pts.push(q[i], q[i + 1]); };
+    for (const s of [1, -1]) {
+      for (let k = 0; k < 6; k++) {
+        const x = s * (0.022 + (k % 2) * 0.006), y = 0.335 - Math.floor(k / 2) * 0.0045 - (k % 2) * 0.002;
+        strand(new THREE.Vector3(x, y, faceZ(x, y)).sub(NECK), new THREE.Vector3(s * (0.15 + k * 0.008), 0.02 - k * 0.011, -0.03 + k * 0.004));
+      }
+      for (let k = 0; k < 2; k++) { const x = s * (0.03 + k * 0.012), y = 0.392; strand(new THREE.Vector3(x, y, faceZ(x, y)).sub(NECK), new THREE.Vector3(s * (0.05 + k * 0.01), 0.045, -0.01)); }
     }
-    const w = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0xfffaf0, transparent:true, opacity:0.75 }));
+    const w = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color:0xfffcf4, transparent:true, opacity:0.85 }));
     head.add(w); }
-
   /* legs: soft columns ending in white mittens with pink pads */
   const padMat = new THREE.MeshStandardMaterial({ color:0xe99a98, roughness:0.5 });
   padMat.userData = { ...SOFT };
@@ -428,8 +484,8 @@ export function createLiesl(THREE, opts = {}){
     head.rotation.set(st.lookPitch + 0.12 * l + Math.sin(ph * 2) * 0.03 * w, st.lookYaw, -st.lookYaw * 0.15);
 
     // eyes: slow blinks; heavy-lidded in a loaf
-    const lidOpen = Math.max(st.blink, 0.62 * l * (0.5 + 0.5 * Math.sin(t * 0.4)));
-    eyes.forEach(e => { e.lid.rotation.x = -1.35 + lidOpen * 2.3; });
+    const lidOpen = Math.max(HOOD, st.blink, 0.62 * l * (0.5 + 0.5 * Math.sin(t * 0.4)));
+    eyes.forEach(e => { e.lid.rotation.x = -1.7 + lidOpen * 2.8; });
 
     // ears
     ears.forEach(e => { e.group.rotation.z = e.base.z - e.side * st.earTwitch * 0.35; e.group.rotation.x = e.base.x - st.earTwitch * 0.2; });
