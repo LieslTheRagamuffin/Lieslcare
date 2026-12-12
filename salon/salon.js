@@ -866,6 +866,7 @@ let walk = null;
 function angleTo(from, to){ let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d; }
 function walkTo(x, z, yaw, pitch, onArrive){
   [x, z] = confine(x, z);
+  hidePlacard();
   const to = { x, z, yaw: yaw === undefined ? guest.yaw : angleTo(guest.yaw, yaw), pitch: pitch === undefined ? guest.pitch : pitch };
   if (reduceMotion.matches) { Object.assign(guest, to); walk = null; onArrive && onArrive(); return; }
   const dist = Math.hypot(x - guest.x, z - guest.z), turn = Math.abs(to.yaw - guest.yaw);
