@@ -99,7 +99,9 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 } catch (e) {
-  fail('This browser cannot draw the salon. The Baedeker itself awaits you below.');
+  const c = document.createElement('canvas');
+  const why = c.getContext('webgl2') ? 'webgl2 ok' : c.getContext('webgl') ? 'webgl1 only' : 'no webgl';
+  fail('This browser cannot draw the salon. The Baedeker itself awaits you below.' + (location.search.includes('debug') ? ' [' + why + ': ' + e.message + ']' : ''));
   throw e;
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.6 : 2));
