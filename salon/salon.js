@@ -260,27 +260,32 @@ function ceilingTex(){
 
 function rugTex(){
   return canvasTex(1024, 640, (g, W, Hh) => {
-    g.fillStyle = '#671418'; g.fillRect(0, 0, W, Hh);
+    g.fillStyle = '#5a1216'; g.fillRect(0, 0, W, Hh);
     const band = (i, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.strokeRect(i, i, W - 2 * i, Hh - 2 * i); };
     band(26, 52, '#1d2443'); band(6, 6, '#c9a35a'); band(54, 4, '#c9a35a'); band(80, 22, '#a8372f'); band(96, 4, '#e6cf9a');
     g.fillStyle = '#e6cf9a';                                        // diamonds in the navy border
     for (let x = 50; x < W - 30; x += 38) for (const y of [26, Hh - 26]) { g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 9, y); g.lineTo(x, y + 9); g.lineTo(x - 9, y); g.fill(); }
     for (let y = 60; y < Hh - 40; y += 38) for (const x of [26, W - 26]) { g.beginPath(); g.moveTo(x, y - 9); g.lineTo(x + 9, y); g.lineTo(x, y + 9); g.lineTo(x - 9, y); g.fill(); }
     const r = rng(11);
-    for (let i = 0; i < 90; i++) {                                  // field rosettes
-      const x = 130 + r() * (W - 260), y = 130 + r() * (Hh - 260);
-      g.fillStyle = r() > 0.5 ? 'rgba(201,163,90,.55)' : 'rgba(29,36,67,.55)';
-      g.beginPath(); g.arc(x, y, 5 + r() * 4, 0, Math.PI * 2); g.fill();
+    for (let y = 140; y < Hh - 120; y += 34) for (let x = 140 + (y / 34 % 2) * 17; x < W - 120; x += 34) {   // field of small boteh
+      g.save(); g.translate(x, y); g.rotate(((x + y) / 34 % 2) ? 0.6 : -0.6);
+      g.fillStyle = (x + y) % 3 ? 'rgba(201,163,90,.38)' : 'rgba(29,36,67,.5)';
+      g.beginPath(); g.ellipse(0, 0, 4, 7, 0, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(2, -7, 2, 0, Math.PI * 2); g.fill(); g.restore();
     }
     const cx = W / 2, cy = Hh / 2;                                  // central medallion
     const lobes = (rx, ry, col, k) => { g.fillStyle = col; g.beginPath();
       for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.02) { const m = 1 + 0.12 * Math.cos(a * k); const x = cx + Math.cos(a) * rx * m, y = cy + Math.sin(a) * ry * m; a ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.fill(); };
-    lobes(230, 150, '#1d2443', 8); lobes(205, 130, '#c9a35a', 8); lobes(180, 112, '#8f2a26', 12); lobes(110, 70, '#e6cf9a', 6); lobes(60, 40, '#1d2443', 6);
+    lobes(176, 116, '#1d2443', 12); lobes(160, 104, '#b8944f', 12); lobes(146, 94, '#6e1a1c', 16); lobes(100, 64, '#1d2443', 8);
+    lobes(86, 54, '#b8944f', 8); lobes(70, 44, '#8f2a26', 8); lobes(34, 22, '#e0c88f', 6);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; g.fillStyle = i % 2 ? '#e0c88f' : '#b8944f';
+      g.beginPath(); g.ellipse(cx + Math.cos(a) * 120, cy + Math.sin(a) * 76, 7, 4, a, 0, Math.PI * 2); g.fill(); }
     for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {   // corner spandrels
       g.fillStyle = '#1d2443'; g.beginPath(); g.ellipse(cx + sx * (W / 2 - 110), cy + sy * (Hh / 2 - 110), 80, 55, 0, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#c9a35a'; g.beginPath(); g.ellipse(cx + sx * (W / 2 - 110), cy + sy * (Hh / 2 - 110), 40, 26, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#b8944f'; g.beginPath(); g.ellipse(cx + sx * (W / 2 - 110), cy + sy * (Hh / 2 - 110), 40, 26, 0, 0, Math.PI * 2); g.fill();
     }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,240,220' : '0,0,0'},${r() * 0.07})`; g.fillRect(r() * W, r() * Hh, 2, 2); }   // wool
   });
 }
 
@@ -464,7 +469,7 @@ function buildRoom(){
   const floor = new THREE.Mesh(tiledPlane(HW * 2, HD * 2, 3.2, 3.2), new THREE.MeshStandardMaterial({ map:tex.parquet, roughness:0.36, metalness:0 }));
   floor.rotation.x = -Math.PI / 2; scene.add(floor); pickable(floor, { kind:'floor' });
 
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.5), new THREE.MeshStandardMaterial({ map:rugTex(), roughness:0.95 }));
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 4.1), new THREE.MeshStandardMaterial({ map:rugTex(), roughness:0.95 }));
   rug.rotation.x = -Math.PI / 2; rug.position.y = 0.006; scene.add(rug); pickable(rug, { kind:'floor' });
 
   // ceiling
@@ -842,14 +847,14 @@ function setPrecedent(court){
     { text: court.precedent.attrib.toUpperCase(), font: `400 24px ${F.cinzel}`, lh: 34, color: '#7a5e22', gap: 14, spacing: '3px' }
   ]);
   const w = 0.5, h = w * aspect;
-  const g = new THREE.Group(); g.position.set(0, 0.83 + h / 2 + 0.02, 0.4); g.rotation.x = -0.25; scene.add(g);
+  const g = new THREE.Group(); g.position.set(0, 0.86 + Math.sin(0.35) * h / 2, 0.36); g.rotation.x = -Math.PI / 2 + 0.35; scene.add(g);
   const card = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map:t, roughness:0.7, emissive:0xffffff, emissiveMap:t, emissiveIntensity:0.32 }));
   g.add(card); g.add(makeFrame(w, h, 0.018, false));
   pickable(card, { kind:'table' });
 }
 
 /* ── The guest: position, gaze, gliding walk ──────── */
-const guest = { x:0, z:3.9, yaw:0, pitch:0.02 };
+const guest = { x:0, z:3.9, yaw:0, pitch:0.12 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function confine(x, z){
   x = clamp(x, -HW + 0.7, HW - 0.7); z = clamp(z, -HD + 1.25, HD - 0.6);
@@ -1075,10 +1080,11 @@ function resize(){
 addEventListener('resize', resize);
 
 /* ── The loop ─────────────────────────────────────── */
-const clock = new THREE.Clock();
+let last = performance.now(), elapsed = 0;
 let frame = 0;
 function tick(){
-  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, still = reduceMotion.matches;
+  const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05), still = reduceMotion.matches;
+  last = now; elapsed += dt; const t = elapsed;
   frame++;
   if (walk) {
     walk.t += dt / walk.dur; const k = ease(Math.min(walk.t, 1));

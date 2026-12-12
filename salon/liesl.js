@@ -107,24 +107,24 @@ export function createLiesl(THREE, opts = {}){
     c = mix(c, CREAM2, sm(0.23, 0.31, y) * 0.9);                       // warmer along the back
     c = mix(c, APRICOT, sm(0.27, 0.33, y) * sm(-0.05, -0.28, z) * 0.35); // a breath of apricot over the croup
     c = mix(c, WHITE, sm(0.14, 0.085, y));                             // pale underside
-    c = mix(c, WHITE, sm(0.04, 0.17, z) * sm(0.33, 0.22, y));          // the white bib
+    c = mix(c, WHITE, sm(0.06, 0.18, z) * sm(0.31, 0.22, y) * (1 - 0.65 * sm(0.05, 0.11, Math.abs(x)))); // the white bib
     return c;
   };
-  const ruffCol = (x, y, z) => mix(WHITE, CREAM, sm(0.33, 0.4, y) * 0.5);
+  const ruffCol = (x, y, z) => mix(WHITE, CREAM, Math.min(1, sm(0.045, 0.1, Math.abs(x)) * 0.75 + sm(0.31, 0.38, y) * 0.45 + sm(0.17, 0.1, z) * 0.6));
   const headCol = (x, y, z) => {
     let c = mix(CREAM, CREAM2, 0.6);
-    const fore = sm(0.355, 0.405, y) * sm(0.24, 0.33, z);               // forehead: soft orange tabby stripes
+    const fore = sm(0.37, 0.42, y) * sm(0.25, 0.34, z);               // forehead: soft orange tabby stripes
     c = mix(c, APRICOT, fore * 0.75);
     const stripe = Math.pow(Math.cos(x * Math.PI * 2 / 0.034) * 0.5 + 0.5, 3) * sm(0.05, 0.0, Math.abs(x));
     c = mix(c, DEEP, fore * stripe * 0.75);
-    const mask = sm(0.3, 0.355, z) * sm(0.06, 0.0, Math.abs(y - 0.335)); // warm mask round nose and cheeks
+    const mask = sm(0.31, 0.37, z) * sm(0.06, 0.0, Math.abs(y - 0.348)); // warm mask round nose and cheeks
     c = mix(c, APRICOT, mask * 0.7);
-    c = mix(c, WHITE, sm(0.315, 0.29, y) * sm(0.27, 0.33, z));          // chin and lower lip
+    c = mix(c, WHITE, sm(0.328, 0.305, y) * sm(0.28, 0.34, z));         // chin and lower lip
     return c;
   };
-  const cheekCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.25), WHITE, sm(0.33, 0.27, y));
-  const muzzleCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.5), WHITE, sm(0.315, 0.3, y) * 0.8);
-  const earCol = (x, y, z) => mix(APRICOT, DEEP, sm(0.4, 0.46, y));
+  const cheekCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.3), WHITE, sm(0.335, 0.28, y) * 0.8);
+  const muzzleCol = (x, y, z) => mix(mix(CREAM, APRICOT, 0.5), WHITE, sm(0.33, 0.312, y) * 0.8);
+  const earCol = (x, y, z) => mix(APRICOT, DEEP, sm(0.42, 0.48, y));
   const legCol = (x, y, z) => mix(CREAM, WHITE, sm(0.15, 0.1, y));
   const pawCol = () => WHITE;
 
@@ -137,10 +137,10 @@ export function createLiesl(THREE, opts = {}){
   const hips = [new THREE.Vector3(0.072, LEG_TOP, -0.15), new THREE.Vector3(-0.072, LEG_TOP, -0.15)];
 
   const meshes = [];
-  function furred(geo, pivot, parent, { shells = true } = {}){
+  function furred(geo, pivot, parent, { shells = true, gap = SHELL_GAP } = {}){
     geo.translate(-pivot.x, -pivot.y, -pivot.z);
     const m = new THREE.Mesh(geo, coat); parent.add(m); meshes.push(m);
-    if (shells) for (let i = 0; i < SHELLS; i++) { const s = new THREE.Mesh(shellOf(geo, SHELL_GAP * (i + 1)), shellMats[i]); parent.add(s); meshes.push(s); }
+    if (shells) for (let i = 0; i < SHELLS; i++) { const s = new THREE.Mesh(shellOf(geo, gap * (i + 1)), shellMats[i]); parent.add(s); meshes.push(s); }
     return m;
   }
 
@@ -154,27 +154,27 @@ export function createLiesl(THREE, opts = {}){
     ell(0.128, 0.118, 0.235, 0, 0.205, -0.005, { fluff:0.022, freq:30, colour:bodyCol, droop:0.01 }),
     ell(0.088, 0.105, 0.105, 0.064, 0.185, -0.15, { fluff:0.024, freq:30, colour:bodyCol, droop:0.012 }),   // haunches ("britches")
     ell(0.088, 0.105, 0.105, -0.064, 0.185, -0.15, { fluff:0.024, freq:30, colour:bodyCol, droop:0.012 }),
-    ell(0.12, 0.135, 0.11, 0, 0.225, 0.155, { fluff:0.04, freq:22, colour:ruffCol, droop:0.03 }),           // the white ruff
-    ell(0.1, 0.09, 0.09, 0, 0.29, 0.17, { fluff:0.03, freq:24, colour:ruffCol })                            // mane under the chin
+    ell(0.102, 0.12, 0.1, 0, 0.225, 0.16, { fluff:0.03, freq:22, colour:ruffCol, droop:0.025 }),            // the white ruff
+    ell(0.085, 0.08, 0.08, 0, 0.29, 0.18, { fluff:0.024, freq:24, colour:ruffCol })                         // mane under the chin
   ]), HIP, torso);
 
   /* head */
   const neck = new THREE.Group(); neck.position.copy(NECK).sub(HIP); body.add(neck);
   const head = new THREE.Group(); neck.add(head);
   furred(merge([
-    ell(0.088, 0.078, 0.082, 0, 0.345, 0.27, { fluff:0.008, freq:40, colour:headCol, seg:30 }),
-    ell(0.054, 0.05, 0.05, 0.058, 0.318, 0.285, { fluff:0.018, freq:32, colour:cheekCol }),
-    ell(0.054, 0.05, 0.05, -0.058, 0.318, 0.285, { fluff:0.018, freq:32, colour:cheekCol }),
-    ell(0.07, 0.06, 0.05, 0, 0.36, 0.22, { fluff:0.014, freq:30, colour:headCol })
-  ]), NECK, head);
+    ell(0.095, 0.085, 0.088, 0, 0.355, 0.285, { fluff:0.005, freq:40, colour:headCol, seg:32 }),
+    ell(0.053, 0.048, 0.048, 0.06, 0.33, 0.3, { fluff:0.016, freq:32, colour:cheekCol }),
+    ell(0.053, 0.048, 0.048, -0.06, 0.33, 0.3, { fluff:0.016, freq:32, colour:cheekCol }),
+    ell(0.075, 0.062, 0.055, 0, 0.372, 0.235, { fluff:0.012, freq:30, colour:headCol })
+  ]), NECK, head, { gap:0.0035 });
   furred(merge([
-    ell(0.024, 0.02, 0.022, 0.018, 0.318, 0.343, { colour:muzzleCol, seg:16 }),
-    ell(0.024, 0.02, 0.022, -0.018, 0.318, 0.343, { colour:muzzleCol, seg:16 }),
-    ell(0.018, 0.012, 0.016, 0, 0.3, 0.335, { colour:() => WHITE, seg:14 })
+    ell(0.025, 0.021, 0.022, 0.019, 0.331, 0.362, { colour:muzzleCol, seg:16 }),
+    ell(0.025, 0.021, 0.022, -0.019, 0.331, 0.362, { colour:muzzleCol, seg:16 }),
+    ell(0.019, 0.013, 0.016, 0, 0.313, 0.355, { colour:() => WHITE, seg:14 })
   ]), NECK, head, { shells:false });
 
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.0115, 14, 10), new THREE.MeshStandardMaterial({ color:0xe48e8b, roughness:0.35 }));
-  nose.scale.set(1.25, 0.75, 0.8); nose.position.set(0, 0.336, 0.36).sub(NECK); head.add(nose); meshes.push(nose);
+  nose.scale.set(1.25, 0.75, 0.8); nose.position.set(0, 0.349, 0.382).sub(NECK); head.add(nose); meshes.push(nose);
 
   /* green-gold eyes with slit pupils and a catchlight */
   const eyeGeo = new THREE.SphereGeometry(0.0175, 20, 14);
@@ -186,7 +186,7 @@ export function createLiesl(THREE, opts = {}){
   const glintMat = new THREE.MeshBasicMaterial({ color:0xffffff });
   const eyes = [];
   for (const s of [1, -1]) {
-    const e = new THREE.Group(); e.position.set(s * 0.034, 0.356, 0.338).sub(NECK); e.rotation.y = s * 0.28; head.add(e);
+    const e = new THREE.Group(); e.position.set(s * 0.037, 0.368, 0.362).sub(NECK); e.rotation.y = s * 0.3; e.scale.setScalar(1.1); head.add(e);
     const ball = new THREE.Mesh(eyeGeo, eyeMat); ball.scale.set(1, 0.92, 0.75); e.add(ball);
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), pupilMat); pupil.scale.set(0.3, 1.05, 0.35); pupil.position.z = 0.0105; e.add(pupil);
     const glint = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), glintMat); glint.position.set(s * -0.004, 0.006, 0.0135); e.add(glint);
@@ -202,19 +202,20 @@ export function createLiesl(THREE, opts = {}){
   const pinkMat = new THREE.MeshStandardMaterial({ color:0xeba7a4, roughness:0.6, side:THREE.DoubleSide });
   const tuftMat = new THREE.MeshStandardMaterial({ color:0xf6e6d2, roughness:0.9 });
   for (const s of [1, -1]) {
-    const e = new THREE.Group(); e.position.set(s * 0.052, 0.398, 0.262).sub(NECK); e.rotation.set(-0.15, s * 0.35, -s * 0.38); head.add(e);
-    const outer = new THREE.ConeGeometry(0.036, 0.074, 4, 1, true); outer.rotateY(Math.PI / 4); outer.scale(1, 1, 0.55); outer.translate(0, 0.035, 0);
-    { const p = outer.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const c = earCol(0, 0.4 + p.getY(i), 0); col.set([c.r, c.g, c.b], i * 3); } outer.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
+    const e = new THREE.Group(); e.position.set(s * 0.056, 0.41, 0.272).sub(NECK); e.rotation.set(-0.12, s * 0.3, -s * 0.36); head.add(e);
+    const outer = new THREE.ConeGeometry(0.044, 0.07, 14, 3, true); outer.scale(1, 1, 0.42); outer.translate(0, 0.031, -0.004);
+    { const p = outer.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) * (1 + 0.25 * Math.sin(Math.min(1, y / 0.066) * Math.PI))); } } // rounded flanks
+    { const p = outer.attributes.position, col = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const c = earCol(0, 0.41 + p.getY(i), 0); col.set([c.r, c.g, c.b], i * 3); } outer.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
     outer.computeVertexNormals();
     const om = new THREE.Mesh(outer, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:0.9, side:THREE.DoubleSide })); e.add(om);
-    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.058, 3, 1, true, Math.PI * 0.66, Math.PI * 0.68), pinkMat);
-    inner.position.set(0, 0.029, 0.004); inner.scale.set(1, 1, 0.5); e.add(inner);
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.058, 12, 1, true, -Math.PI * 0.45, Math.PI * 0.9), pinkMat);
+    inner.position.set(0, 0.027, 0.006); inner.scale.set(1, 1, 0.3); e.add(inner);
     for (let k = 0; k < 4; k++) {                                       // the tufts (furnishings) inside the ear
       const t = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.04, 5), tuftMat);
-      t.position.set((k - 1.5) * 0.008, 0.016, 0.012); t.rotation.set(0.5, 0, (k - 1.5) * 0.25); e.add(t);
+      t.position.set((k - 1.5) * 0.01, 0.014, 0.012); t.rotation.set(0.55, 0, (k - 1.5) * 0.3); e.add(t);
     }
     const lynx = new THREE.Mesh(new THREE.ConeGeometry(0.004, 0.022, 5), new THREE.MeshStandardMaterial({ color:0xd88b4c, roughness:0.9 }));
-    lynx.position.y = 0.08; e.add(lynx);
+    lynx.position.y = 0.072; e.add(lynx);
     meshes.push(om, inner);
     ears.push({ group:e, base:e.rotation.clone(), side:s });
   }
@@ -222,7 +223,7 @@ export function createLiesl(THREE, opts = {}){
   /* whiskers */
   { const pts = [];
     for (const s of [1, -1]) for (let k = 0; k < 4; k++) {
-      const a = new THREE.Vector3(s * 0.026, 0.318 - k * 0.004, 0.356).sub(NECK);
+      const a = new THREE.Vector3(s * 0.03, 0.332 - k * 0.004, 0.378).sub(NECK);
       const b = a.clone().add(new THREE.Vector3(s * (0.1 + k * 0.006), 0.012 - k * 0.012, -0.02 + k * 0.004));
       pts.push(a, b);
     }
@@ -253,10 +254,10 @@ export function createLiesl(THREE, opts = {}){
   { let parent = tailRoot;
     for (let i = 0; i < NT; i++) {
       const seg = new THREE.Group(); seg.position.z = i ? -SEG : 0; parent.add(seg);
-      const f = i / (NT - 1), r = 0.036 + Math.sin(Math.min(1, f * 1.25) * Math.PI) * 0.03;
-      const ring = i % 2 ? 0.22 : 0;
+      const f = i / (NT - 1), r = 0.027 + Math.sin(Math.min(1, f * 1.2) * Math.PI) * 0.024;
+      const ring = i % 2 ? 0.1 : 0;
       const col = () => mix(mix(CREAM2, APRICOT, 0.3 + f * 0.6), DEEP, ring);
-      const g = ell(r * 0.95, r, SEG * 0.85, 0, 0, -SEG * 0.5, { fluff:0.03 + f * 0.02, freq:26, colour:col, seg:18 });
+      const g = ell(r * 0.95, r, SEG * 0.85, 0, 0, -SEG * 0.5, { fluff:0.026 + f * 0.016, freq:26, colour:col, seg:18 });
       furred(g, new THREE.Vector3(), seg);
       tail.push(seg); parent = seg;
     }
@@ -273,9 +274,9 @@ export function createLiesl(THREE, opts = {}){
   const table = opts.table || { x:0, z:0, r:1 };
   const rand = (a, b) => a + Math.random() * (b - a);
   const st = {
-    x:1.7, z:-2.6, heading:-2.4,                     // she begins on the rug before the hearth
-    mode:'loaf', timer:9, target:null, path:[],
-    walkAmt:0, sit:0, loaf:1, phase:0, speed:0, blink:0, nextBlink:3, earTwitch:0, nextTwitch:4,
+    x:1.2, z:-1.2, heading:-0.24,                   // she receives the guest on the rug
+    mode:'sit', timer:8, target:null, path:[],
+    walkAmt:0, sit:1, loaf:0, phase:0, speed:0, blink:0, nextBlink:3, earTwitch:0, nextTwitch:4,
     lookYaw:0, lookPitch:0, attending:0
   };
   const wrap = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -358,9 +359,9 @@ export function createLiesl(THREE, opts = {}){
     const sway = still ? 0 : Math.sin(t * 1.4) * 0.12;
     tail.forEach((seg, i) => {
       const f = i / (NT - 1);
-      const walkX = (i === 0 ? 1.05 : 0.12 - f * 0.05), walkY = sway * (0.4 + f);
-      const sitX = (i === 0 ? -1.35 + 0.46 : 0.03), sitY = i === 0 ? 0.55 : 0.26 + (still ? 0 : (f > 0.7 ? Math.sin(t * 2.3) * 0.12 : 0));
-      const loafX = (i === 0 ? -0.45 : 0.02), loafY = i === 0 ? 0.9 : 0.24;
+      const walkX = (i === 0 ? 0.62 : 0.075 + f * 0.03), walkY = sway * (0.4 + f);
+      const sitX = (i === 0 ? -1.35 + 0.46 : 0.03), sitY = i === 0 ? 0.6 : 0.3 + (still ? 0 : (f > 0.7 ? Math.sin(t * 2.3) * 0.12 : 0));
+      const loafX = (i === 0 ? -0.3 : 0.02), loafY = i === 0 ? 1.3 : 0.2;
       const idle = Math.max(0, 1 - w - s - l);
       seg.rotation.x = walkX * (w + idle * 0.6) + sitX * s + loafX * l;
       seg.rotation.y = walkY * (w + idle) + sitY * s + loafY * l;
@@ -443,6 +444,7 @@ export function createLiesl(THREE, opts = {}){
     meshes,
     update,
     attend,
-    position: () => new THREE.Vector3(st.x, 0, st.z)
+    position: () => new THREE.Vector3(st.x, 0, st.z),
+    _state: st                                        // for previews and tests
   };
 }
