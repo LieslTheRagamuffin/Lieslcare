@@ -5,6 +5,9 @@
    ============================================================ */
 import * as THREE from 'three';
 import { createLiesl } from './liesl.js';
+import { createOkami } from './okami.js';
+import { createAudience } from './audience.js';
+import { buildFurniture } from './furniture.js';
 
 const ROOT = '../';                 // the Baedeker lives one floor down
 const IMG = 'img/';                 // stripped, resized copies of the portraits for textures
@@ -435,26 +438,6 @@ function inscriptionTex(q){
   });
 }
 
-/* ── Environment for reflections: a dark red box with warm lamps ── */
-function buildEnvironment(){
-  const env = new THREE.Scene();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 10), new THREE.MeshBasicMaterial({ color:0x2b0d0a, side:THREE.BackSide }));
-  box.position.y = 3; env.add(box);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshBasicMaterial({ color:0x2a160b }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = 0.01; env.add(floor);
-  const lamp = (x, y, z, s, r, gg, b) => {
-    const m = new THREE.MeshBasicMaterial(); m.color.setRGB(r, gg, b);
-    const o = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8), m); o.position.set(x, y, z); env.add(o);
-  };
-  lamp(-3.5, 4.3, 0, 0.6, 14, 10, 5); lamp(3.5, 4.3, 0, 0.6, 14, 10, 5); lamp(0, 0.7, -4.6, 0.5, 9, 4, 1.2);
-  lamp(-4, 3, 4.9, 0.7, 1.2, 1.6, 2.6); lamp(4, 3, 4.9, 0.7, 1.2, 1.6, 2.6); lamp(0, 5.8, 0, 1.4, 2.4, 2.0, 1.5);
-  const pm = new THREE.PMREMGenerator(renderer);
-  const rt = pm.fromScene(env, 0.035, 0.1, 30);
-  pm.dispose();
-  scene.environment = rt.texture;
-  scene.environmentIntensity = 0.55;
-}
-
 /* ── Pickable registry ────────────────────────────── */
 const pickables = [];
 function pickable(mesh, data){ mesh.userData.pick = data; pickables.push(mesh); return mesh; }
@@ -529,6 +512,7 @@ function buildRoom(){
   buildFireplace();
   for (const x of [-3.5, 3.5]) buildChandelier(x, 0);
   buildTable();
+  obstacles = buildFurniture(THREE, scene, { gold, goldSoft, creamPaint, darkWood }, { HW, HD }).obstacles;
   buildDust();
 
   // lights: candlelight from the chandeliers, embers in the hearth, a little cool moon at the windows
@@ -603,7 +587,8 @@ function buildChandelier(x, z){
 
   const tiers = [{ r:0.78, y:4.3, n:8 }, { r:0.45, y:4.66, n:6 }];
   const crystal = new THREE.OctahedronGeometry(0.028, 0);
-  const crystalMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.02, metalness:0.1, envMapIntensity:3, emissive:0xfff0cc, emissiveIntensity:0.18 });
+  const crystalMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.02, metalness:0.1, emissive:0xfff0cc, emissiveIntensity:0.42 });
+  crystalMat.userData.noInk = true;          // crystals catch the light; ink would turn them to soot
   const drops = [];
   const candleMat = new THREE.MeshStandardMaterial({ color:0xfbf5e8, roughness:0.6, emissive:0xffe6b0, emissiveIntensity:0.15 });
   for (const t of tiers) {
@@ -856,11 +841,16 @@ function setPrecedent(court){
 /* ── The guest: position, gaze, gliding walk ──────── */
 const guest = { x:0, z:3.9, yaw:0, pitch:0.12 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let obstacles = [];                 // floor circles round the furniture
 function confine(x, z){
   x = clamp(x, -HW + 0.7, HW - 0.7); z = clamp(z, -HD + 1.25, HD - 0.6);
   const d = Math.hypot(x, z);                       // keep clear of the crown table
   if (d < 0.95) { const k = 0.95 / (d || 1); x = d ? x * k : 0.95; z *= k; }
-  return [x, z];
+  for (const o of obstacles) {                      // and step round the chairs rather than through them
+    const dx = x - o.x, dz = z - o.z, dd = Math.hypot(dx, dz), r = o.r + 0.3;
+    if (dd < r) { const k = r / (dd || 1); x = o.x + (dd ? dx : 1) * k; z = o.z + dz * k; }
+  }
+  return [clamp(x, -HW + 0.7, HW - 0.7), clamp(z, -HD + 1.25, HD - 0.6)];
 }
 let walk = null;
 function angleTo(from, to){ let d = (to - from) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return from + d; }
@@ -936,13 +926,7 @@ function tap(cx, cy){
     walkTo(at.x, at.z, Math.atan2(d.normal.x, d.normal.z), Math.atan2(d.centre.y - EYE, 1.9) * 0.9,
       () => setTimeout(() => openPortrait(d.index), reduceMotion.matches ? 0 : 150));
   } else if (d.kind === 'table') walkTo(0, 1.75, 0, -0.38);
-  else if (d.kind === 'liesl' && liesl) {
-    const at = liesl.position();
-    const dx = guest.x - at.x, dz = guest.z - at.z, dd = Math.hypot(dx, dz) || 1;
-    liesl.attend(guest);
-    walkTo(at.x + dx / dd * 1.5, at.z + dz / dd * 1.5, Math.atan2(dx, dz), -0.42);
-    showPlacard('Kaiserin Liesl', 'hommage');
-  }
+  else if (d.kind === 'liesl' && liesl) askLiesl();
 }
 
 /* keyboard: arrows and WASD to stroll */
@@ -954,6 +938,8 @@ addEventListener('keydown', e => {
     return;
   }
   if (reader.classList.contains('open')) { if (e.key === 'Escape') closeReader(); return; }
+  if (audience && audience.isOpen()) return;
+  if (e.target.closest && e.target.closest('input, textarea')) return;
   if (!ante.classList.contains('gone')) return;
   if (e.target.closest && e.target.closest('button, a') && (e.key === 'Enter' || e.key === ' ')) return;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) { keys.add(e.key.toLowerCase()); walk = null; dismissHint(); e.preventDefault(); }
@@ -987,7 +973,8 @@ function updatePlacard(){
 
 /* ── Reader: the Baedeker's own leaf, in a shadow root ── */
 let court = null, shadow = null, lastFocus = null;
-function openReader(id){
+let audience = null, audienceHold = null;
+function openReader(id, rubric){
   const ch = court.chapters[id]; if (!ch) return;
   if (!shadow) {
     shadow = readerHost.attachShadow({ mode:'open' });
@@ -1019,6 +1006,14 @@ function openReader(id){
   reader.classList.add('open'); hidePlacard();
   const sc = shadow.querySelector('.page-scroll'); if (sc) sc.scrollTop = 0;
   readerClose.focus();
+  if (rubric) {                                       // an audience answer: open at the passage she pointed to
+    const h = [...shadow.querySelectorAll('article.rubric h3')].find(n => n.textContent.replace(/\s+/g, ' ').trim() === rubric);
+    const art = h && h.closest('article');
+    if (art) {
+      art.style.outline = '2px solid var(--gold)'; art.style.outlineOffset = '6px';
+      requestAnimationFrame(() => art.scrollIntoView({ block:'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' }));
+    }
+  }
 }
 function closeReader(){
   reader.classList.remove('open');
@@ -1070,6 +1065,19 @@ function buildTour(court){
     b.addEventListener('click', () => { closeReader(); goToChapter(r.id, false); dismissHint(); });
     tour.appendChild(b);
   }
+  const ask = document.createElement('button');               // the audience, for those who cannot catch her
+  ask.innerHTML = '<i class="ri-chat-smile-2-fill cover-icon" aria-hidden="true"></i><span class="word">Ask Her</span>';
+  ask.setAttribute('aria-label', 'Ask Her Majesty about her care');
+  ask.addEventListener('click', () => { closeReader(); dismissHint(); askLiesl(); });
+  tour.appendChild(ask);
+}
+function askLiesl(){
+  if (!liesl) return audience && audience.open();
+  const at = liesl.position();
+  const dx = guest.x - at.x, dz = guest.z - at.z, dd = Math.hypot(dx, dz) || 1;
+  liesl.attend(guest);
+  walkTo(at.x + dx / dd * 1.5, at.z + dz / dd * 1.5, Math.atan2(dx, dz), -0.42,
+    () => setTimeout(() => audience && audience.open(), reduceMotion.matches ? 0 : 150));
 }
 
 /* ── Resize ───────────────────────────────────────── */
@@ -1138,17 +1146,31 @@ async function main(){
     new Promise(r => setTimeout(r, 4000))
   ]).catch(() => {});
 
-  buildEnvironment();
   buildRoom();
   hangChapters(court);
   salonSlides = (() => { const used = new Set(Object.values(court.chapters).map(c => (c.photo || '').split('/').pop())); return court.slides.filter(s => !used.has(s.src.split('/').pop())).slice(0, SALON_SLOTS.length); })();
   hangSalon(court);
   setPrecedent(court);
   buildTour(court);
+  audience = createAudience({
+    court, root: $('audience'),
+    onWalk: id => goToChapter(id, false),
+    onRead: (id, rubric) => openReader(id, rubric),
+    onOpen: () => { hidePlacard(); keys.clear(); walk = null; if (liesl) { liesl.attend(guest); audienceHold = setInterval(() => liesl.attend(guest), 4000); } },
+    onClose: () => { clearInterval(audienceHold); audienceHold = null; }
+  });
 
-  liesl = createLiesl(THREE, { shadowMap: tex.shadow, coarse, confine, bounds:{ x: HW - 1.0, zMin: -HD + 1.4, zMax: HD - 0.9 }, table:{ x:0, z:0, r:1.0 } });
+  liesl = createLiesl(THREE, { shadowMap: tex.shadow, coarse, confine, bounds:{ x: HW - 1.0, zMin: -HD + 1.4, zMax: HD - 0.9 }, table:{ x:0, z:0, r:1.0 }, obstacles });
   scene.add(liesl.object);
   liesl.meshes.forEach(m => pickable(m, { kind:'liesl' }));
+
+  // the Okami manner: flat tonal bands and brushed ink over everything
+  const okami = createOkami(THREE);
+  const inkRoom = okami.inkMaterial({ colour:0x1a0c07, width:0.0042, jag:0.8 });
+  const inkLiesl = okami.inkMaterial({ colour:0x4a2412, width:0.0050, jag:0.9 });
+  const lieslParts = new Set(); liesl.object.traverse(o => lieslParts.add(o));
+  const inked = okami.celShade(scene, { keep: new Set(pickables), live: [liesl.object, crown, ...crystalSets], inkFor: o => lieslParts.has(o) ? inkLiesl : inkRoom });
+  if (location.search.includes('debug')) console.info('okami', inked);
 
   resize();
   renderer.compile(scene, camera);
