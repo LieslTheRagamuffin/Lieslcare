@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Lieslcare | Salon der Kaiserin</title>
+<meta name="description" content="A candlelit Habsburg drawing room in which the chapters of Baedeker's Kaiserin Liesl hang as gilt-framed paintings.">
+<meta name="theme-color" content="#8E1F1F">
+<meta property="og:title" content="Lieslcare | Salon der Kaiserin">
+<meta property="og:description" content="A candlelit Habsburg drawing room hung with the chapters of Baedeker's Kaiserin Liesl.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://liesltheragamuffin.github.io/Lieslcare/IMG_4468.jpeg">
+<meta property="og:image:alt" content="Kaiserin Liesl, a cream Ragamuffin cat, wearing a yellow flower collar">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%91%91%3C/text%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Great+Vibes&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+
+<!-- three.js r187 (MIT, see vendor/LICENSE-three.txt), minified and committed so the salon needs no build step and no CDN -->
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+
+<style>
+/* ============================================================
+   SALON DER KAISERIN · a candlelit drawing room for Her Majesty
+   The canvas fills the window; the parchment trappings below
+   (ribbon, reader, lightbox, waltz) float above it.
+   ============================================================ */
+:root{
+  --parchment:#F7F1E4;
+  --parchment-deep:#EFE5CF;
+  --cream:#FFFDF6;
+  --ink:#2B2118;
+  --ink-soft:#5C4C3B;
+  --ink-faint:#6B5C48;
+  --gold:#A8863D;
+  --gold-text:#7A5E22;
+  --gold-bright:#C9A75C;
+  --gold-pale:#E4D3A8;
+  --oxblood:#7E2A23;
+  --baedeker:#8E1F1F;
+  --baedeker-deep:#5E1414;
+  --velvet:#241A16;
+  --velvet-deep:#171009;
+  --nav-h:52px;
+}
+*{ box-sizing:border-box; }
+html, body{ margin:0; padding:0; height:100%; }
+body{
+  background:var(--velvet-deep); color:var(--ink);
+  font-family:'EB Garamond', Georgia, serif; font-size:1.15rem; line-height:1.62;
+  -webkit-font-smoothing:antialiased; overflow:hidden;
+}
+.smallcaps{ font-family:'Cinzel',serif; letter-spacing:.22em; text-transform:uppercase; }
+:focus-visible{ outline:2px solid var(--gold); outline-offset:3px; }
+.visually-hidden{ position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+/* the room itself */
+#stage{ position:fixed; inset:0; touch-action:none; cursor:grab; }
+#stage.dragging{ cursor:grabbing; }
+#stage canvas{ display:block; width:100%; height:100%; }
+
+/* ============================================================
+   RIBBON (the tour: each link walks to a painting)
+   ============================================================ */
+nav.ribbon{
+  position:fixed; top:0; left:0; right:0; z-index:100; height:var(--nav-h);
+  background:rgba(247,241,228,.95); backdrop-filter:blur(6px);
+  border-bottom:2px solid var(--gold);
+  box-shadow:0 1px 0 var(--gold-pale), 0 6px 18px rgba(23,16,9,.25);
+}
+.ribbon-inner{
+  max-width:1180px; height:100%; margin:0 auto; padding:0 .75rem;
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+}
+.brand{
+  font-family:'Cinzel',serif; font-weight:700; letter-spacing:.18em; font-size:.92rem;
+  color:var(--ink); white-space:nowrap; display:flex; align-items:center; gap:.5rem; text-decoration:none;
+  min-height:44px;
+}
+.brand i{ color:var(--gold); font-size:1.1rem; }
+.tour{ display:flex; gap:.1rem; overflow-x:auto; scrollbar-width:none; }
+.tour::-webkit-scrollbar{ display:none; }
+.tour button{
+  font-family:'Cinzel',serif; font-size:.75rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-soft); background:none; border:0; border-bottom:2px solid transparent;
+  padding:.45rem .5rem; min-height:44px; min-width:36px; white-space:nowrap; cursor:pointer;
+}
+.tour button:hover, .tour button[aria-current="true"]{ color:var(--gold-text); border-color:var(--gold); }
+.tour button.decree{ color:var(--oxblood); font-weight:700; }
+.tour .cover-icon{ display:none; }
+@media (max-width:720px){
+  .tour .word{ display:none; }
+  .tour .cover-icon{ display:inline; font-size:.95rem; }
+  .brand span{ display:none; }
+}
+
+/* ============================================================
+   ANTECHAMBER (title card · loading · enter)
+   ============================================================ */
+#antechamber{
+  position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center;
+  padding:clamp(12px, 3vw, 28px);
+  background:var(--baedeker);
+  background-image:radial-gradient(ellipse at 50% 20%, rgba(255,220,150,.12), transparent 60%);
+  transition:opacity 1.1s ease-in-out;
+}
+#antechamber.gone{ opacity:0; pointer-events:none; }
+.ante-frame{
+  width:100%; max-width:560px; max-height:100%; overflow:auto; text-align:center;
+  border:2px solid var(--gold-pale); box-shadow:inset 0 0 0 6px var(--baedeker), inset 0 0 0 7px rgba(228,211,168,.7);
+  padding:clamp(1.6rem, 6vw, 3rem) clamp(1.2rem, 5vw, 2.6rem); color:var(--parchment);
+}
+.ante-frame .imprint{ color:var(--gold-pale); font-size:.75rem; margin:0 0 1rem; }
+.ante-frame h1{
+  font-family:'Cinzel',serif; font-weight:900; letter-spacing:.08em; margin:0;
+  font-size:clamp(2.1rem, 7vw, 3.4rem); line-height:1.1; color:var(--gold-pale);
+}
+.ante-frame .sub{ font-style:italic; font-size:clamp(1.15rem, 3.6vw, 1.4rem); margin:.6rem 0 1.4rem; }
+.ante-frame .crown{ font-size:2.4rem; color:var(--gold-bright); display:block; margin-bottom:.4rem; }
+#enter{
+  font-family:'Cinzel',serif; font-size:.85rem; letter-spacing:.2em; text-transform:uppercase; font-weight:700;
+  color:var(--baedeker); background:var(--gold-pale); border:0; padding:.95rem 1.6rem; min-height:48px;
+  box-shadow:0 0 0 2px var(--baedeker), 0 0 0 3px var(--gold-pale), 0 10px 26px rgba(0,0,0,.35);
+  cursor:pointer;
+}
+#enter:disabled{ opacity:.82; cursor:progress; }
+#enter:not(:disabled):hover{ background:var(--parchment); }
+.ante-frame .how{ font-size:1rem; margin:1.4rem 0 .4rem; color:var(--parchment); }
+.ante-frame .back{ display:inline-block; margin-top:1rem; color:var(--gold-pale); font-size:.75rem; text-decoration-color:rgba(228,211,168,.5); text-underline-offset:3px; }
+.ante-frame .colophon{ font-size:.75rem; color:var(--gold-pale); margin:1.4rem 0 0; }
+#ante-error{ display:none; font-size:1rem; margin-top:1rem; }
+
+/* hint that fades once Her Majesty's guest has found their feet */
+#hint{
+  position:fixed; left:50%; bottom:calc(1.1rem + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:90; max-width:calc(100% - 7rem); padding:.55rem 1rem; text-align:center;
+  background:rgba(23,16,9,.82); color:var(--parchment); border:1px solid rgba(201,167,92,.6);
+  font-size:.95rem; font-style:italic; pointer-events:none; transition:opacity .8s;
+}
+#hint.gone{ opacity:0; }
+
+/* label that names the painting in view */
+#placard{
+  position:fixed; left:50%; bottom:calc(1.1rem + env(safe-area-inset-bottom)); transform:translateX(-50%);
+  z-index:91; display:none; align-items:center; gap:.75rem;
+  background:var(--parchment); border:1px solid var(--gold);
+  box-shadow:inset 0 0 0 3px var(--parchment), inset 0 0 0 4px var(--gold), 0 10px 26px rgba(0,0,0,.45);
+  padding:.45rem .5rem .45rem 1rem; max-width:calc(100% - 6.5rem);
+}
+#placard.show{ display:flex; }
+#placard .what{ font-style:italic; font-weight:600; color:var(--ink); font-size:1.05rem; line-height:1.25; }
+#placard button{
+  font-family:'Cinzel',serif; font-size:.75rem; letter-spacing:.14em; text-transform:uppercase; font-weight:700;
+  color:var(--cream); background:var(--oxblood); border:0; padding:.6rem .8rem; min-height:44px; cursor:pointer; white-space:nowrap;
+}
+
+/* ============================================================
+   READER (a chapter leaf lifted from the Baedeker itself)
+   ============================================================ */
+#reader{
+  position:fixed; inset:0; z-index:150; display:none;
+  background:rgba(23,16,9,.72); backdrop-filter:blur(3px);
+  padding:calc(var(--nav-h) + .6rem) clamp(.5rem, 2vw, 2rem) clamp(.5rem, 2vw, 2rem);
+}
+#reader.open{ display:flex; }
+#reader-host{ flex:1; min-height:0; display:flex; position:relative; max-width:1040px; margin:0 auto; width:100%; }
+#reader-close{
+  position:absolute; top:.35rem; right:.35rem; z-index:10; width:44px; height:44px; border-radius:50%;
+  background:var(--velvet); color:var(--gold-bright); border:2px solid var(--gold); font-size:1.4rem; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+
+/* ============================================================
+   LIGHTBOX (plates and portraits)
+   ============================================================ */
+.lightbox{
+  position:fixed; inset:0; z-index:170; display:none; align-items:center; justify-content:center;
+  background:rgba(23,16,9,.86); padding:1rem;
+}
+.lightbox.open{ display:flex; }
+.lightbox-panel{
+  background:var(--parchment); border:1px solid var(--gold); max-width:640px; width:100%;
+  max-height:calc(100dvh - 2rem); overflow:auto; position:relative; padding:1.2rem;
+  box-shadow:inset 0 0 0 3px var(--parchment), inset 0 0 0 4px var(--gold);
+  display:flex; flex-direction:column; gap:.7rem;
+}
+.lightbox-panel h3{ font-family:'Cinzel',serif; font-size:.85rem; letter-spacing:.15em; text-transform:uppercase; color:var(--oxblood); margin:0 2.6rem 0 0; }
+.lightbox-stage{ display:flex; justify-content:center; background:var(--velvet-deep); }
+.lightbox-stage img{ max-width:100%; max-height:62dvh; display:block; transition:opacity .15s; }
+.lightbox .close-x{ position:absolute; top:.4rem; right:.4rem; width:44px; height:44px; background:none; border:0; font-size:1.5rem; color:var(--ink-soft); cursor:pointer; }
+.lightbox-caption{ text-align:center; font-style:italic; font-size:.95rem; color:var(--ink-soft); margin:0; }
+.lightbox-nav{ display:flex; align-items:center; justify-content:space-between; gap:1rem; }
+.lightbox-nav button{ font-family:'Cinzel',serif; font-size:.75rem; letter-spacing:.14em; text-transform:uppercase; color:var(--gold-text); background:none; border:1px solid var(--gold); padding:.5rem .8rem; min-height:44px; cursor:pointer; }
+.lightbox-nav .counter{ font-style:italic; color:var(--ink-faint); font-size:.95rem; }
+.lightbox.single .lightbox-nav{ display:none; }
+
+#waltz-toggle{
+  position:fixed; bottom:calc(1rem + env(safe-area-inset-bottom)); right:1rem; z-index:120;
+  width:46px; height:46px; border-radius:50%;
+  background:rgba(36,26,22,.92); color:var(--gold-bright);
+  border:2px solid var(--gold); font-size:1.2rem; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(0,0,0,.35);
+}
+
+/* MOTION COURTESY */
+@media (prefers-reduced-motion: reduce){
+  #antechamber, #hint, .lightbox-stage img{ transition:none; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════ ANTECHAMBER ═══════════ -->
+<div id="antechamber" role="dialog" aria-modal="true" aria-labelledby="ante-title">
+  <div class="ante-frame">
+    <p class="imprint smallcaps" lang="de">k. u. k. Hoflieferant</p>
+    <i class="ri-vip-crown-2-fill crown" aria-hidden="true"></i>
+    <h1 id="ante-title" lang="de">Salon der Kaiserin</h1>
+    <p class="sub">A candlelit drawing room, hung with every chapter of the Baedeker</p>
+    <button id="enter" disabled>Gilding the frames…</button>
+    <p class="how">Drag to look about. Tap the parquet to stroll there. Tap a painting to read its chapter.</p>
+    <p id="ante-error" role="alert">This browser cannot draw the salon. The Baedeker itself awaits you below.</p>
+    <a class="back smallcaps" href="../">Return to the Baedeker</a>
+    <p class="colophon smallcaps">Leipzig: Karl Baedeker · Third Edition</p>
+  </div>
+</div>
+
+<!-- ═══════════ RIBBON ═══════════ -->
+<nav class="ribbon" aria-label="Paintings in the salon">
+  <div class="ribbon-inner">
+    <a class="brand" href="../" aria-label="Lieslcare: return to the Baedeker"><i class="ri-vip-crown-fill" aria-hidden="true"></i><span>LIESLCARE</span></a>
+    <div class="tour" id="tour"></div>
+  </div>
+</nav>
+
+<div id="stage" aria-hidden="true"></div>
+<p id="hint">Drag to look about · tap the parquet to stroll · tap a painting to read it</p>
+<div id="placard" aria-live="polite"><span class="what" id="placard-what"></span><button id="placard-read">Read</button></div>
+
+<!-- ═══════════ READER ═══════════ -->
+<div id="reader" role="dialog" aria-modal="true" aria-label="Chapter">
+  <div id="reader-host">
+    <button id="reader-close" aria-label="Close the chapter and return to the salon"><i class="ri-close-line" aria-hidden="true"></i></button>
+  </div>
+</div>
+
+<!-- ═══════════ LIGHTBOX ═══════════ -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+  <div class="lightbox-panel">
+    <button class="close-x" id="lightbox-close" aria-label="Close"><i class="ri-close-line" aria-hidden="true"></i></button>
+    <h3 id="lightbox-title">Plate</h3>
+    <div class="lightbox-stage"><img id="lightbox-img" alt=""></div>
+    <p class="lightbox-caption" id="lightbox-caption"></p>
+    <div class="lightbox-nav">
+      <button id="lightbox-prev"><i class="ri-arrow-left-s-line" aria-hidden="true"></i> Prev</button>
+      <span class="counter" id="lightbox-counter"></span>
+      <button id="lightbox-next">Next <i class="ri-arrow-right-s-line" aria-hidden="true"></i></button>
+    </div>
+  </div>
+</div>
+
+<!-- Royal Audio + Toggle: the same recording as the Baedeker (Johann Strauss II, An der schönen blauen Donau, Op. 314;
+     United States Marine Band, public domain in the US, per the provenance note in ../index.html). Loaded only when played. -->
+<audio id="royal-waltz" src="../LieslWaltz.mp3" loop preload="none"></audio>
+<button id="waltz-toggle" aria-label="Play the royal waltz"><i id="waltz-icon" class="ri-music-2-line" aria-hidden="true"></i></button>
+
+<script type="module" src="salon.js"></script>
+<script nomodule>document.getElementById('ante-error').style.display = 'block';</script>
+</body>
+</html>
